@@ -14,4 +14,10 @@ public class Gfx {
             c.fill(x + w - i - 1, y + inset, x + w - i, y + h - inset, color);
         }
     }
+
+    /** Rounded rectangle with a 1px border. */
+    public static void card(DrawContext c, int x, int y, int w, int h, int r, int fill, int border) {
+        round(c, x - 1, y - 1, w + 2, h + 2, r + 1, border);
+        round(c, x, y, w, h, r, fill);
+    }
 }

@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "patelclient",
   "version": "${version}",
-  "name": "Patel Client",
+  "name": "TFL Client",
   "description": "Legal, no-advantage HUD client: payment alerts, FPS/ping/CPS overlays, keystrokes, armor status and more.",
-  "authors": ["Patel"],
+  "authors": ["TFL"],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {

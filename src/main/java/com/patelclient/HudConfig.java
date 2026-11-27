@@ -16,7 +16,7 @@ import java.util.*;
 import java.util.function.Supplier;
 
 /**
- * Patel Client overlays. Everything here is information-only / cosmetic (no gameplay advantage):
+ * TFL Client overlays + settings. Everything here is information-only / cosmetic (no gameplay advantage):
  * no x-ray, fullbright, reach/hitbox display, auto-clicking, etc.
  */
 public class HudConfig {
@@ -25,11 +25,13 @@ public class HudConfig {
     public static class Module {
         public final String id, name;
         public boolean enabled;
-        public int x, y, w = 60, h = 18;
+        public int x, y, w, h;
+        public final int defX, defY;
         public final Supplier<String> text;   // simple text overlays
         public final Painter painter;         // custom overlays (armor, keystrokes, effects)
-        Module(String id, String name, boolean enabled, int x, int y, Supplier<String> text, Painter painter) {
-            this.id = id; this.name = name; this.enabled = enabled; this.x = x; this.y = y;
+        Module(String id, String name, boolean enabled, int x, int y, int w, int h, Supplier<String> text, Painter painter) {
+            this.id = id; this.name = name; this.enabled = enabled;
+            this.x = x; this.y = y; this.defX = x; this.defY = y; this.w = w; this.h = h;
             this.text = text; this.painter = painter;
         }
     }
@@ -37,8 +39,11 @@ public class HudConfig {
     public static final int H = 18;
     public static final List<Module> MODULES = new ArrayList<>();
 
+    // ---- payment alert settings ----
     public static boolean payAlerts = true;
     public static boolean chatDebug = false;
+    public static boolean sounds = true;
+    public static boolean popupRight = false;
     public static double alertMin = 10_000_000;   // normal payment alert from here
     public static double bigMin = 100_000_000;    // special payment alert from here
     public static String customPattern = "";      // optional regex with groups: name, amount, suffix
@@ -46,6 +51,19 @@ public class HudConfig {
     public static final double[] ALERT_STEPS = {10_000, 1_000_000, 5_000_000, 10_000_000, 20_000_000, 50_000_000};
     public static final double[] BIG_STEPS = {50_000_000, 100_000_000, 250_000_000, 500_000_000, 1_000_000_000};
 
+    // ---- style settings ----
+    public static final int[] ACCENTS = {0xFF00DD55, 0xFF3B82F6, 0xFF8B5CF6, 0xFFEC4899, 0xFFF97316, 0xFFEF4444, 0xFF06B6D4};
+    public static final String[] ACCENT_NAMES = {"Green", "Blue", "Purple", "Pink", "Orange", "Red", "Cyan"};
+    public static final int[] OPACITIES = {25, 40, 60, 75, 90};
+    public static final int[] RADII = {2, 3, 4, 6};
+    public static int accent = 0, opacity = 2, radius = 1;
+    public static boolean shadow = true;
+
+    public static int accentColor() { return ACCENTS[accent]; }
+    public static int bg() { return ((int) Math.round(OPACITIES[opacity] * 2.55)) << 24; }   // black, chosen transparency
+    public static int rad() { return RADII[radius]; }
+
+    // ---- stats ----
     static double speed, lx, lz; static boolean hasLast;
     static final ArrayDeque<Long> clicks = new ArrayDeque<>();
     static boolean wasDown;
@@ -54,10 +72,10 @@ public class HudConfig {
     static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     static void text(String id, String name, boolean on, int x, int y, Supplier<String> s) {
-        MODULES.add(new Module(id, name, on, x, y, s, null));
+        MODULES.add(new Module(id, name, on, x, y, 60, H, s, null));
     }
-    static void custom(String id, String name, boolean on, int x, int y, Painter p) {
-        MODULES.add(new Module(id, name, on, x, y, null, p));
+    static void custom(String id, String name, boolean on, int x, int y, int w, int h, Painter p) {
+        MODULES.add(new Module(id, name, on, x, y, w, h, null, p));
     }
 
     public static void init() {
@@ -83,11 +101,15 @@ public class HudConfig {
         });
         text("day", "World Day", false, 6, 224, () ->
             mc.world == null ? "Day: -" : "Day: " + (mc.world.getTimeOfDay() / 24000L));
+        text("ip", "Server IP", false, 6, 248, () ->
+            mc.getCurrentServerEntry() == null ? "Singleplayer" : mc.getCurrentServerEntry().address);
+        text("players", "Players", false, 6, 272, () ->
+            mc.getNetworkHandler() == null ? "Players: -" : "Players: " + mc.getNetworkHandler().getPlayerList().size());
 
-        custom("armor", "Armor Status", false, 300, 56, (c, tr, m) -> {
+        custom("armor", "Armor Status", false, 300, 56, 56, 76, (c, tr, m) -> {
             MinecraftClient cl = MinecraftClient.getInstance();
             m.w = 56; m.h = 4 * 18 + 4;
-            Gfx.round(c, m.x, m.y, m.w, m.h, 3, 0x99000000);
+            Gfx.round(c, m.x, m.y, m.w, m.h, rad(), bg());
             EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
             for (int i = 0; i < 4; i++) {
                 int yy = m.y + 2 + i * 18;
@@ -96,11 +118,11 @@ public class HudConfig {
                 if (s.isEmpty()) continue;
                 c.drawItem(s, m.x + 3, yy);
                 if (s.isDamageable())
-                    c.drawText(tr, String.valueOf(s.getMaxDamage() - s.getDamage()), m.x + 22, yy + 5, 0xFFFFFFFF, true);
+                    c.drawText(tr, String.valueOf(s.getMaxDamage() - s.getDamage()), m.x + 22, yy + 5, 0xFFFFFFFF, shadow);
             }
         });
 
-        custom("keys", "Keystrokes", false, 300, 150, (c, tr, m) -> {
+        custom("keys", "Keystrokes", false, 300, 150, 64, 66, (c, tr, m) -> {
             MinecraftClient cl = MinecraftClient.getInstance();
             m.w = 64; m.h = 66;
             key(c, tr, m.x + 22, m.y, 20, 20, "W", cl.options.forwardKey.isPressed());
@@ -111,7 +133,7 @@ public class HudConfig {
             key(c, tr, m.x + 33, m.y + 44, 31, 20, "R", cl.options.useKey.isPressed());
         });
 
-        custom("effects", "Potion Effects", false, 300, 230, (c, tr, m) -> {
+        custom("effects", "Potion Effects", false, 300, 230, 70, 17, (c, tr, m) -> {
             MinecraftClient cl = MinecraftClient.getInstance();
             List<String> lines = new ArrayList<>();
             if (cl.player != null) {
@@ -125,16 +147,16 @@ public class HudConfig {
             int w = 60;
             for (String l : lines) w = Math.max(w, tr.getWidth(l) + 12);
             m.w = w; m.h = 6 + lines.size() * 11;
-            Gfx.round(c, m.x, m.y, m.w, m.h, 3, 0x99000000);
+            Gfx.round(c, m.x, m.y, m.w, m.h, rad(), bg());
             for (int i = 0; i < lines.size(); i++)
-                c.drawText(tr, lines.get(i), m.x + 6, m.y + 4 + i * 11, 0xFFFFFFFF, true);
+                c.drawText(tr, lines.get(i), m.x + 6, m.y + 4 + i * 11, 0xFFFFFFFF, shadow);
         });
 
         load();
     }
 
     static void key(DrawContext c, TextRenderer tr, int x, int y, int w, int h, String label, boolean down) {
-        Gfx.round(c, x, y, w, h, 3, down ? 0xCCFFFFFF : 0x99000000);
+        Gfx.round(c, x, y, w, h, rad(), down ? 0xDDFFFFFF : bg());
         c.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + (h - 8) / 2, down ? 0xFF000000 : 0xFFFFFFFF, false);
     }
 
@@ -158,14 +180,39 @@ public class HudConfig {
     }
 
     public static void renderModules(DrawContext ctx, TextRenderer tr) {
+        int sw = ctx.getScaledWindowWidth(), sh = ctx.getScaledWindowHeight();
         for (Module m : MODULES) {
             if (!m.enabled) continue;
+            m.x = Math.max(0, Math.min(m.x, sw - m.w));     // keep on screen
+            m.y = Math.max(0, Math.min(m.y, sh - m.h));
             if (m.painter != null) { m.painter.paint(ctx, tr, m); continue; }
             String s = m.text.get();
             m.w = tr.getWidth(s) + 12; m.h = H;
-            Gfx.round(ctx, m.x, m.y, m.w, m.h, 3, 0x99000000);
-            ctx.drawText(tr, s, m.x + 6, m.y + 5, 0xFFFFFFFF, true);
+            Gfx.round(ctx, m.x, m.y, m.w, m.h, rad(), bg());
+            ctx.drawText(tr, s, m.x + 6, m.y + 5, 0xFFFFFFFF, shadow);
         }
+    }
+
+    /** Puts a freshly enabled overlay on the right side of the screen, stacked so nothing overlaps. */
+    public static void placeRight(Module m, int sw, int sh) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (m.painter == null) { m.w = mc.textRenderer.getWidth(m.text.get()) + 12; m.h = H; }
+        int x = Math.max(0, sw - m.w - 8), y = 8;
+        boolean moved = true; int guard = 0;
+        while (moved && guard++ < 50) {
+            moved = false;
+            for (Module o : MODULES) {
+                if (o == m || !o.enabled) continue;
+                if (x < o.x + o.w + 3 && x + m.w + 3 > o.x && y < o.y + o.h + 3 && y + m.h + 3 > o.y) {
+                    y = o.y + o.h + 4; moved = true;
+                }
+            }
+        }
+        m.x = x; m.y = Math.max(0, Math.min(y, sh - m.h));
+    }
+
+    public static void resetLayout() {
+        for (Module m : MODULES) { m.x = m.defX; m.y = m.defY; }
     }
 
     public static double cycle(double cur, double[] steps) {
@@ -190,9 +237,15 @@ public class HudConfig {
             }
             root.addProperty("payAlerts", payAlerts);
             root.addProperty("chatDebug", chatDebug);
+            root.addProperty("sounds", sounds);
+            root.addProperty("popupRight", popupRight);
             root.addProperty("alertMin", alertMin);
             root.addProperty("bigMin", bigMin);
             root.addProperty("customPattern", customPattern);
+            root.addProperty("accent", accent);
+            root.addProperty("opacity", opacity);
+            root.addProperty("radius", radius);
+            root.addProperty("shadow", shadow);
             Files.writeString(FILE, GSON.toJson(root));
         } catch (Exception ignored) {}
     }
@@ -209,9 +262,15 @@ public class HudConfig {
             }
             if (root.has("payAlerts")) payAlerts = root.get("payAlerts").getAsBoolean();
             if (root.has("chatDebug")) chatDebug = root.get("chatDebug").getAsBoolean();
+            if (root.has("sounds")) sounds = root.get("sounds").getAsBoolean();
+            if (root.has("popupRight")) popupRight = root.get("popupRight").getAsBoolean();
             if (root.has("alertMin")) alertMin = root.get("alertMin").getAsDouble();
             if (root.has("bigMin")) bigMin = root.get("bigMin").getAsDouble();
             if (root.has("customPattern")) customPattern = root.get("customPattern").getAsString();
+            if (root.has("accent")) accent = Math.floorMod(root.get("accent").getAsInt(), ACCENTS.length);
+            if (root.has("opacity")) opacity = Math.floorMod(root.get("opacity").getAsInt(), OPACITIES.length);
+            if (root.has("radius")) radius = Math.floorMod(root.get("radius").getAsInt(), RADII.length);
+            if (root.has("shadow")) shadow = root.get("shadow").getAsBoolean();
         } catch (Exception ignored) {}
     }
 }

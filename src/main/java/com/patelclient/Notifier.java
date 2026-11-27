@@ -49,7 +49,7 @@ public class Notifier {
 
         if (HudConfig.chatDebug && (raw.contains("$") || raw.toLowerCase().contains("paid"))) {
             MinecraftClient.getInstance().inGameHud.getChatHud()
-                .addMessage(Text.literal("[Patel Client debug] " + raw));
+                .addMessage(Text.literal("[TFL Client debug] " + raw));
         }
         if (!HudConfig.payAlerts) return;
 
@@ -79,6 +79,7 @@ public class Notifier {
     public static void trigger(String from, String amount, double value) {
         Popup p = new Popup(); p.from = from; p.amount = amount; p.big = value >= HudConfig.bigMin;
         current = p;
+        if (!HudConfig.sounds) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (p.big) {
             seq = 0;
@@ -114,7 +115,11 @@ public class Notifier {
                     : age > 3700 ? 1 - (age - 3700) / 300f : 1f;
         String big = "+$" + p.amount;
         int w = Math.max(160, (int) (tr.getWidth(big) * 1.6f) + 24), h = 50;
-        int x = (int) (6 - (w + 10) * (1 - slide)), y = 6;
+        int sw = ctx.getScaledWindowWidth();
+        int x = HudConfig.popupRight
+            ? (int) (sw - w - 6 + (w + 10) * (1 - slide))     // slides in from the right
+            : (int) (6 - (w + 10) * (1 - slide));             // slides in from the left
+        int y = 6;
 
         if (p.big) Gfx.round(ctx, x - 1, y - 1, w + 2, h + 2, 6, 0xFFFFD34D);   // gold border for the special alert
         Gfx.round(ctx, x, y, w, h, 5, 0xCC000000);                              // black, slightly transparent
